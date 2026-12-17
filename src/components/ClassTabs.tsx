@@ -35,7 +35,7 @@ export function ClassTabs({
     <div
       role="tablist"
       aria-label="Separadores das turmas"
-      className="grid w-full grid-cols-4 gap-1 rounded-xl border border-white/10 bg-[#162026] p-1 sm:gap-1.5"
+      className="grid w-full grid-cols-5 gap-1 rounded-xl border border-white/10 bg-[#162026] p-1 sm:gap-1.5"
     >
       {collections.map((collection, index) => {
         const isSelected = collection.id === activeClassId;
@@ -45,6 +45,7 @@ export function ClassTabs({
             id={`tab-${collection.id}`}
             type="button"
             role="tab"
+            title={collection.label}
             aria-label={collection.label}
             aria-selected={isSelected}
             aria-controls="class-video-panel"
@@ -52,14 +53,13 @@ export function ClassTabs({
             disabled={disabled}
             onClick={() => onSelectClass(collection.id)}
             onKeyDown={(e) => handleKeyDown(e, index)}
-            className={`inline-flex h-10 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22D3EE] disabled:cursor-not-allowed disabled:opacity-50 sm:gap-1.5 sm:px-2 sm:text-sm ${
+            className={`inline-flex h-10 items-center justify-center gap-1 rounded-lg px-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22D3EE] disabled:cursor-not-allowed disabled:opacity-50 sm:gap-1.5 sm:px-2 sm:text-sm ${
               isSelected
                 ? "bg-[#0891B2] text-white shadow-sm"
                 : "text-white/70 hover:bg-white/6 hover:text-white"
             }`}
           >
-            <span className="hidden truncate sm:inline">{collection.label}</span>
-            <span className="truncate sm:hidden">{collection.shortLabel}</span>
+            <span className="truncate">{collection.shortLabel}</span>
             <span
               aria-hidden="true"
               className={`font-mono text-[11px] tabular-nums ${

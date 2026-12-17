@@ -15,8 +15,8 @@ import {
   SLIDE_TRANSITION_DURATION,
 } from "./multiSlideTimeline";
 
-test("CLASS_COLLECTIONS exposes Turma 6.º A (11), 6.º B (9), 6.º D (13), and 6.º E (8) with 41 unique slide ids", () => {
-  assert.equal(CLASS_COLLECTIONS.length, 4);
+test("CLASS_COLLECTIONS exposes Turma 6.º A (11), 6.º B (9), 6.º D (13), 6.º E (8), and 6.º F (9) with 50 unique slide ids", () => {
+  assert.equal(CLASS_COLLECTIONS.length, 5);
   assert.deepEqual(
     CLASS_COLLECTIONS.map((c) => [c.id, c.slides.length]),
     [
@@ -24,13 +24,14 @@ test("CLASS_COLLECTIONS exposes Turma 6.º A (11), 6.º B (9), 6.º D (13), and 
       ["6B", 9],
       ["6D", 13],
       ["6E", 8],
+      ["6F", 9],
     ]
   );
 
   const allSlides = CLASS_COLLECTIONS.flatMap((c) => c.slides);
-  assert.equal(allSlides.length, 41);
+  assert.equal(allSlides.length, 50);
   const ids = new Set(allSlides.map((s) => s.id));
-  assert.equal(ids.size, 41);
+  assert.equal(ids.size, 50);
 
   for (const slide of allSlides) {
     assert.ok(slide.imageUrl.startsWith("/assets/aistudio/"));
@@ -49,10 +50,12 @@ test("parseClassId and getClassCollection resolve valid and fallback class ids c
   assert.equal(parseClassId("6b"), "6B");
   assert.equal(parseClassId("6.º D"), "6D");
   assert.equal(parseClassId("6e"), "6E");
+  assert.equal(parseClassId("6f"), "6F");
   assert.equal(parseClassId("unknown"), "6A");
   assert.equal(getClassCollection("6B").label, "Turma 6.º B");
   assert.equal(getClassCollection("6D").exportFileName, "trabalhos-6D-reciclagem-pt.webm");
   assert.equal(getClassCollection("6E").exportFileName, "trabalhos-6E-reciclagem-pt.webm");
+  assert.equal(getClassCollection("6F").exportFileName, "trabalhos-6F-reciclagem-pt.webm");
 });
 
 test("computeSequenceLayout builds contiguous segments for every class collection", () => {

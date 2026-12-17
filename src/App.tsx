@@ -18,6 +18,7 @@ import {
   type ClassId,
 } from "./data/videoSlides";
 import { formatTimecode } from "./utils/animationTimeline";
+import { resolvePublicAssetUrl } from "./utils/assetUrl";
 import { findSilenceSplitPoints, sliceAudioBuffer } from "./utils/audioSplit";
 import { EcoAudioEngine, type TimedVoiceClip } from "./utils/audioEngine";
 import {
@@ -236,7 +237,7 @@ export default function App() {
     async function loadClassSlides() {
       try {
         const images = await Promise.all(
-          slides.map((slide) => loadImage(slide.imageUrl))
+          slides.map((slide) => loadImage(resolvePublicAssetUrl(slide.imageUrl)))
         );
         if (cancelled) return;
 
@@ -323,7 +324,9 @@ export default function App() {
 
         if (collection.prebuiltAudioUrl) {
           try {
-            const preRes = await fetch(collection.prebuiltAudioUrl);
+            const preRes = await fetch(
+              resolvePublicAssetUrl(collection.prebuiltAudioUrl)
+            );
             if (preRes.ok) {
               const arrBuf = await preRes.arrayBuffer();
               if (cancelled) return;

@@ -68,7 +68,7 @@ export type VideoSlideConfig = {
   sparkles: SlideSparkle[];
 };
 
-export type ClassId = "6A" | "6B" | "6D" | "6E";
+export type ClassId = "6A" | "6B" | "6D" | "6E" | "6F";
 
 export type ClassVideoCollection = {
   id: ClassId;
@@ -1674,6 +1674,347 @@ const SLIDES_6E: VideoSlideConfig[] = [
   },
 ];
 
+const SLIDES_6F: VideoSlideConfig[] = [
+  {
+    id: "6f-01-cuidar-escola-importante",
+    title: "Cuidar da Escola é Importante",
+    imageUrl: "/assets/aistudio/Cartaz_escola_5cb955ec_p1.png",
+    ptNarration:
+      "Os alunos do sexto F recordam: cuidar da escola é importante. Reduz o plástico descartável, usa sacos reutilizáveis e nunca deites lixo no chão.",
+    bgColor: "#C1EBF8",
+    accentColors: ["#16A34A", "#0EA5E9", "#F59E0B"],
+    animationMode: "kinetic",
+    cameraKeyframes: [
+      { at: 0.0, scale: 1.04, offsetX: 0, offsetY: 0.04, rotation: 0 },
+      { at: 0.16, scale: 1.26, offsetX: 0, offsetY: 0.14, rotation: -0.015 },
+      { at: 0.42, scale: 1.24, offsetX: 0.02, offsetY: -0.02, rotation: 0.014 },
+      { at: 0.64, scale: 1.22, offsetX: -0.02, offsetY: -0.13, rotation: -0.012 },
+      { at: 0.8, scale: 1.0, offsetX: 0, offsetY: 0, rotation: 0 },
+      { at: 1.0, scale: 1.0, offsetX: 0, offsetY: 0, rotation: 0 },
+    ],
+    sparkles: [
+      { x: 0.5, y: 0.24, color: "#16A34A", start: 0.14, end: 0.46, size: 0.025 },
+      { x: 0.51, y: 0.58, color: "#0EA5E9", start: 0.36, end: 0.72, size: 0.026 },
+      { x: 0.82, y: 0.74, color: "#F59E0B", start: 0.58, end: 0.9, size: 0.024 },
+    ],
+  },
+  {
+    id: "6f-02-lixo-na-lixeira",
+    title: "Lembre de Mim! Lixo é na Lixeira!",
+    imageUrl:
+      "/assets/aistudio/Cartaz_divertido_ilustrativo_aviso_lixo_na_lixeira_recicl_vel_c695c5c7_p1.png",
+    ptNarration:
+      "Lembra-te de mim! O lixo é sempre no caixote certo. Separar cada resíduo no seu ecoponto é simples e ajuda o planeta.",
+    bgColor: "#FFFFFF",
+    accentColors: ["#22C55E", "#FACC15", "#0EA5E9"],
+    animationMode: "kinetic",
+    cameraKeyframes: [
+      { at: 0.0, scale: 1.04, offsetX: 0, offsetY: 0.04, rotation: 0 },
+      { at: 0.18, scale: 1.26, offsetX: -0.02, offsetY: 0.14, rotation: -0.016 },
+      { at: 0.44, scale: 1.26, offsetX: 0.02, offsetY: -0.02, rotation: 0.014 },
+      { at: 0.64, scale: 1.22, offsetX: 0, offsetY: -0.14, rotation: -0.012 },
+      { at: 0.8, scale: 1.0, offsetX: 0, offsetY: 0, rotation: 0 },
+      { at: 1.0, scale: 1.0, offsetX: 0, offsetY: 0, rotation: 0 },
+    ],
+    sparkles: [
+      { x: 0.17, y: 0.16, color: "#22C55E", start: 0.14, end: 0.48, size: 0.026 },
+      { x: 0.84, y: 0.42, color: "#FACC15", start: 0.36, end: 0.72, size: 0.025 },
+      { x: 0.2, y: 0.64, color: "#0EA5E9", start: 0.56, end: 0.9, size: 0.024 },
+    ],
+  },
+  {
+    id: "6f-03-fazer-a-diferenca",
+    title: "Tu Podes Fazer a Diferença",
+    imageUrl: "/assets/aistudio/cartaz_escola__1__77706295_p1.png",
+    ptNarration:
+      "Tu podes fazer a diferença todos os dias. Uma escola limpa significa uma mente organizada e um ambiente mais saudável para todos.",
+    bgColor: "#C5E5CB",
+    accentColors: ["#0284C7", "#F472B6", "#15803D"],
+    animationMode: "zoned",
+    zones: [
+      {
+        x: 0,
+        y: 0,
+        w: 1,
+        h: 0.82,
+        enterStart: 0.02,
+        enterEnd: 0.28,
+        motion: "pop",
+        liveMotion: "sway",
+      },
+      {
+        x: 0,
+        y: 0.82,
+        w: 1,
+        h: 0.18,
+        enterStart: 0.28,
+        enterEnd: 0.54,
+        motion: "slideUp",
+        liveMotion: "pulse",
+      },
+    ],
+    sparkles: [
+      { x: 0.5, y: 0.18, color: "#F472B6", start: 0.16, end: 0.48, size: 0.025 },
+      { x: 0.48, y: 0.45, color: "#0284C7", start: 0.36, end: 0.72, size: 0.026 },
+      { x: 0.88, y: 0.86, color: "#15803D", start: 0.58, end: 0.9, size: 0.024 },
+    ],
+  },
+  {
+    id: "6f-04-atencao-vermelho",
+    title: "Atenção — Não Deitar o Lixo no Chão!",
+    imageUrl: "/assets/aistudio/Cartaz_escola__2__f9a49cd7_p1.png",
+    ptNarration:
+      "Atenção! Não deites lixo no chão. Coloca sempre os resíduos no caixote do lixo e recicla para proteger a nossa escola.",
+    bgColor: "#FFFFFF",
+    accentColors: ["#EF4444", "#16A34A", "#F59E0B"],
+    animationMode: "zoned",
+    zones: [
+      {
+        x: 0,
+        y: 0,
+        w: 1,
+        h: 0.415,
+        enterStart: 0.02,
+        enterEnd: 0.24,
+        motion: "drop",
+        liveMotion: "pulse",
+      },
+      {
+        x: 0,
+        y: 0.415,
+        w: 1,
+        h: 0.585,
+        enterStart: 0.24,
+        enterEnd: 0.52,
+        motion: "slideUp",
+        liveMotion: "sway",
+      },
+    ],
+    sparkles: [
+      { x: 0.21, y: 0.51, color: "#16A34A", start: 0.18, end: 0.52, size: 0.025 },
+      { x: 0.52, y: 0.34, color: "#EF4444", start: 0.36, end: 0.7, size: 0.025 },
+      { x: 0.8, y: 0.62, color: "#F59E0B", start: 0.56, end: 0.9, size: 0.024 },
+    ],
+  },
+  {
+    id: "6f-05-fernando-pessoa-meio-ambiente",
+    title: "Escola Fernando Pessoa — Reciclar = Ajudar",
+    imageUrl: "/assets/aistudio/Cartaz_escola__1__c59f11e9_p1.png",
+    ptNarration:
+      "Na Escola Fernando Pessoa, reciclar é ajudar o meio ambiente. Ajuda a tua escola a mudar o mundo com pequenos gestos.",
+    bgColor: "#F4F5EA",
+    accentColors: ["#16A34A", "#22C55E", "#65A30D"],
+    animationMode: "zoned",
+    zones: [
+      {
+        x: 0,
+        y: 0,
+        w: 1,
+        h: 0.108,
+        enterStart: 0.02,
+        enterEnd: 0.18,
+        motion: "drop",
+        liveMotion: "pulse",
+      },
+      {
+        x: 0,
+        y: 0.108,
+        w: 1,
+        h: 0.728,
+        enterStart: 0.18,
+        enterEnd: 0.44,
+        motion: "pop",
+        liveMotion: "sway",
+      },
+      {
+        x: 0,
+        y: 0.836,
+        w: 1,
+        h: 0.164,
+        enterStart: 0.44,
+        enterEnd: 0.64,
+        motion: "slideUp",
+        liveMotion: "pulse",
+      },
+    ],
+    sparkles: [
+      { x: 0.24, y: 0.34, color: "#16A34A", start: 0.16, end: 0.48, size: 0.025 },
+      { x: 0.78, y: 0.44, color: "#22C55E", start: 0.38, end: 0.72, size: 0.025 },
+      { x: 0.64, y: 0.9, color: "#65A30D", start: 0.58, end: 0.9, size: 0.024 },
+    ],
+  },
+  {
+    id: "6f-06-cuidar-da-vida",
+    title: "Cuidar da Escola é Cuidar da Vida",
+    imageUrl: "/assets/aistudio/CARTAZ_SUSTENTABILIDADE_INFANTIL_cb8d28bb_p1.png",
+    ptNarration:
+      "Cuidar da escola é cuidar da vida. Poupa a água e deita sempre o lixo no caixote para manter o nosso planeta feliz.",
+    bgColor: "#FFFDE6",
+    accentColors: ["#EF4444", "#0EA5E9", "#16A34A"],
+    animationMode: "kinetic",
+    cameraKeyframes: [
+      { at: 0.0, scale: 1.04, offsetX: 0, offsetY: 0.04, rotation: 0 },
+      { at: 0.18, scale: 1.26, offsetX: 0, offsetY: 0.14, rotation: -0.015 },
+      { at: 0.44, scale: 1.24, offsetX: 0.03, offsetY: -0.04, rotation: 0.014 },
+      { at: 0.64, scale: 1.22, offsetX: -0.03, offsetY: -0.1, rotation: -0.012 },
+      { at: 0.8, scale: 1.0, offsetX: 0, offsetY: 0, rotation: 0 },
+      { at: 1.0, scale: 1.0, offsetX: 0, offsetY: 0, rotation: 0 },
+    ],
+    sparkles: [
+      { x: 0.17, y: 0.46, color: "#0EA5E9", start: 0.16, end: 0.48, size: 0.025 },
+      { x: 0.49, y: 0.51, color: "#EF4444", start: 0.36, end: 0.72, size: 0.026 },
+      { x: 0.84, y: 0.6, color: "#16A34A", start: 0.56, end: 0.9, size: 0.025 },
+    ],
+  },
+  {
+    id: "6f-07-lixo-no-chao-nao",
+    title: "Lixo no Chão? Não!",
+    imageUrl: "/assets/aistudio/Lixo_no_ch_o_n_o_faf8fe35_p1.png",
+    ptNarration:
+      "Lixo no chão? Não! O meio ambiente também tem vida, por isso usa sempre o caixote do lixo e separa o que é reciclável.",
+    bgColor: "#FFFFFF",
+    accentColors: ["#16A34A", "#22C55E", "#F59E0B"],
+    animationMode: "zoned",
+    zones: [
+      {
+        x: 0,
+        y: 0,
+        w: 1,
+        h: 0.215,
+        enterStart: 0.02,
+        enterEnd: 0.18,
+        motion: "drop",
+        liveMotion: "pulse",
+      },
+      {
+        x: 0,
+        y: 0.215,
+        w: 1,
+        h: 0.695,
+        enterStart: 0.18,
+        enterEnd: 0.46,
+        motion: "pop",
+        liveMotion: "sway",
+      },
+      {
+        x: 0,
+        y: 0.91,
+        w: 1,
+        h: 0.09,
+        enterStart: 0.46,
+        enterEnd: 0.64,
+        motion: "slideUp",
+        liveMotion: "pulse",
+      },
+    ],
+    sparkles: [
+      { x: 0.52, y: 0.4, color: "#16A34A", start: 0.16, end: 0.48, size: 0.026 },
+      { x: 0.87, y: 0.48, color: "#22C55E", start: 0.36, end: 0.72, size: 0.025 },
+      { x: 0.76, y: 0.68, color: "#F59E0B", start: 0.58, end: 0.9, size: 0.024 },
+    ],
+  },
+  {
+    id: "6f-08-reciclagem-mundo-limpo",
+    title: "A Reciclagem Torna o Mundo Melhor",
+    imageUrl: "/assets/aistudio/A_reciclagem_4e02e91b.png",
+    ptNarration:
+      "Se todos ajudarmos, tornamos o mundo mais limpo. A reciclagem feita em equipa torna a nossa escola e o planeta num lugar melhor.",
+    bgColor: "#FBF7EC",
+    accentColors: ["#65A30D", "#F43F5E", "#16A34A"],
+    animationMode: "kinetic",
+    cameraKeyframes: [
+      { at: 0.0, scale: 1.04, offsetX: 0, offsetY: 0.04, rotation: 0 },
+      { at: 0.18, scale: 1.26, offsetX: 0, offsetY: 0.14, rotation: -0.015 },
+      { at: 0.44, scale: 1.24, offsetX: -0.02, offsetY: -0.02, rotation: 0.014 },
+      { at: 0.64, scale: 1.22, offsetX: 0.02, offsetY: -0.14, rotation: -0.012 },
+      { at: 0.8, scale: 1.0, offsetX: 0, offsetY: 0, rotation: 0 },
+      { at: 1.0, scale: 1.0, offsetX: 0, offsetY: 0, rotation: 0 },
+    ],
+    sparkles: [
+      { x: 0.16, y: 0.24, color: "#65A30D", start: 0.16, end: 0.48, size: 0.024 },
+      { x: 0.43, y: 0.64, color: "#16A34A", start: 0.36, end: 0.72, size: 0.025 },
+      { x: 0.69, y: 0.64, color: "#F43F5E", start: 0.56, end: 0.9, size: 0.025 },
+    ],
+  },
+  {
+    id: "6f-09-cuida-da-escola-final",
+    title: "Cuida da Escola — Turma 6.º F",
+    imageUrl: "/assets/aistudio/Cartaz_escola_87a40e5c.png",
+    ptNarration:
+      "Cuida da escola, porque a tua escola merece estar limpa! Juntos, na turma do sexto F, vamos reciclar e construir um futuro mais verde.",
+    bgColor: "#FDBF57",
+    accentColors: ["#16A34A", "#FACC15", "#EF4444"],
+    animationMode: "zoned",
+    zones: [
+      {
+        x: 0,
+        y: 0,
+        w: 1,
+        h: 0.408,
+        enterStart: 0.02,
+        enterEnd: 0.18,
+        motion: "drop",
+        liveMotion: "pulse",
+      },
+      {
+        x: 0,
+        y: 0.408,
+        w: 0.46,
+        h: 0.307,
+        enterStart: 0.16,
+        enterEnd: 0.34,
+        motion: "slideLeft",
+        liveMotion: "sway",
+      },
+      {
+        x: 0.46,
+        y: 0.408,
+        w: 0.54,
+        h: 0.307,
+        enterStart: 0.24,
+        enterEnd: 0.42,
+        motion: "slideRight",
+        liveMotion: "pulse",
+      },
+      {
+        x: 0,
+        y: 0.715,
+        w: 0.318,
+        h: 0.285,
+        enterStart: 0.36,
+        enterEnd: 0.54,
+        motion: "slideUp",
+        liveMotion: "bounce",
+      },
+      {
+        x: 0.318,
+        y: 0.715,
+        w: 0.264,
+        h: 0.285,
+        enterStart: 0.44,
+        enterEnd: 0.62,
+        motion: "slideUp",
+        liveMotion: "bounce",
+      },
+      {
+        x: 0.582,
+        y: 0.715,
+        w: 0.418,
+        h: 0.285,
+        enterStart: 0.52,
+        enterEnd: 0.7,
+        motion: "slideUp",
+        liveMotion: "bounce",
+      },
+    ],
+    sparkles: [
+      { x: 0.19, y: 0.74, color: "#16A34A", start: 0.22, end: 0.56, size: 0.025 },
+      { x: 0.45, y: 0.74, color: "#FFFFFF", start: 0.42, end: 0.76, size: 0.026 },
+      { x: 0.71, y: 0.74, color: "#EF4444", start: 0.6, end: 0.94, size: 0.025 },
+    ],
+  },
+];
+
 export const CLASS_COLLECTIONS: ClassVideoCollection[] = [
   {
     id: "6A",
@@ -1707,6 +2048,14 @@ export const CLASS_COLLECTIONS: ClassVideoCollection[] = [
     prebuiltAudioUrl: "/assets/audio/turma-6E-pt.mp3",
     slides: SLIDES_6E,
   },
+  {
+    id: "6F",
+    label: "Turma 6.º F",
+    shortLabel: "6.º F",
+    exportFileName: "trabalhos-6F-reciclagem-pt.webm",
+    prebuiltAudioUrl: "/assets/audio/turma-6F-pt.mp3",
+    slides: SLIDES_6F,
+  },
 ];
 
 export function getClassCollection(id: ClassId): ClassVideoCollection {
@@ -1718,6 +2067,7 @@ export function parseClassId(value: string | null | undefined): ClassId {
   if (normalized === "6B" || normalized === "B") return "6B";
   if (normalized === "6D" || normalized === "D") return "6D";
   if (normalized === "6E" || normalized === "E") return "6E";
+  if (normalized === "6F" || normalized === "F") return "6F";
   return "6A";
 }
 

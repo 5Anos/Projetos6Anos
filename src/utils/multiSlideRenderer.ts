@@ -1632,6 +1632,312 @@ function renderSlideStoryEffects(
       break;
     }
 
+    /* ============================ TURMA 6.º F ============================ */
+    case "6f-01-cuidar-escola-importante": {
+      drawSunburstRays(
+        ctx,
+        w * 0.51,
+        h * 0.58,
+        w * 0.3,
+        p * Math.PI * 1.2,
+        "#38BDF8",
+        0.14
+      );
+      drawFloatingHeartsAndLeaves(ctx, w * 0.51, h * 0.58, p, w, h);
+      drawCheckmarkPop(ctx, w * 0.22, h * 0.32, p, 0.24, "#16A34A", 15);
+      drawCheckmarkPop(ctx, w * 0.82, h * 0.3, p, 0.44, "#0EA5E9", 15);
+      drawCheckmarkPop(ctx, w * 0.72, h * 0.84, p, 0.64, "#15803D", 15);
+      break;
+    }
+
+    case "6f-02-lixo-na-lixeira": {
+      drawSpinningRecycleEmblem(
+        ctx,
+        w * 0.17,
+        h * 0.16,
+        w * 0.16,
+        p * Math.PI * 2.5,
+        "#22C55E",
+        0.2
+      );
+      drawFlyingRecyclableArc(ctx, {
+        kind: "paper",
+        startX: w * 0.1,
+        startY: h * 0.42,
+        endX: w * 0.2,
+        endY: h * 0.63,
+        peakLift: h * 0.08,
+        progress: p,
+        startAt: 0.22,
+        endAt: 0.56,
+        burstColor: "#0EA5E9",
+        size: 38,
+      });
+      drawFlyingRecyclableArc(ctx, {
+        kind: "plastic",
+        startX: w * 0.86,
+        startY: h * 0.34,
+        endX: w * 0.5,
+        endY: h * 0.48,
+        peakLift: h * 0.1,
+        progress: p,
+        startAt: 0.52,
+        endAt: 0.88,
+        burstColor: "#FACC15",
+        size: 42,
+      });
+      drawEcoButterfly(
+        ctx,
+        w * (0.16 + p * 0.68),
+        h * (0.28 + Math.sin(p * Math.PI * 3.5) * 0.04),
+        p * 2.6,
+        "#FACC15",
+        19,
+        Math.sin(p * Math.PI) * 0.92
+      );
+      break;
+    }
+
+    case "6f-03-fazer-a-diferenca": {
+      drawSpinningRecycleEmblem(
+        ctx,
+        w * 0.48,
+        h * 0.45,
+        w * 0.28,
+        p * Math.PI * 2.2,
+        "#0284C7",
+        0.16
+      );
+      drawEcoButterfly(
+        ctx,
+        w * (0.14 + p * 0.72),
+        h * (0.16 + Math.sin(p * Math.PI * 3.5) * 0.045),
+        p * 2.8,
+        "#F472B6",
+        20,
+        Math.sin(p * Math.PI) * 0.95
+      );
+      drawFlyingRecyclableArc(ctx, {
+        kind: "plastic",
+        startX: w * 0.84,
+        startY: h * 0.3,
+        endX: w * 0.5,
+        endY: h * 0.45,
+        peakLift: h * 0.09,
+        progress: p,
+        startAt: 0.3,
+        endAt: 0.68,
+        burstColor: "#0284C7",
+        size: 44,
+      });
+      break;
+    }
+
+    case "6f-04-atencao-vermelho": {
+      drawSpinningRecycleEmblem(
+        ctx,
+        w * 0.21,
+        h * 0.515,
+        w * 0.15,
+        p * Math.PI * 2.6,
+        "#16A34A",
+        0.22
+      );
+      drawFlyingRecyclableArc(ctx, {
+        kind: "paper",
+        startX: w * 0.64,
+        startY: h * 0.48,
+        endX: w * 0.8,
+        endY: h * 0.63,
+        peakLift: h * 0.08,
+        progress: p,
+        startAt: 0.24,
+        endAt: 0.56,
+        burstColor: "#EF4444",
+        size: 40,
+      });
+      drawFlyingRecyclableArc(ctx, {
+        kind: "trash",
+        startX: w * 0.7,
+        startY: h * 0.44,
+        endX: w * 0.8,
+        endY: h * 0.63,
+        peakLift: h * 0.09,
+        progress: p,
+        startAt: 0.54,
+        endAt: 0.88,
+        burstColor: "#16A34A",
+        size: 38,
+      });
+      break;
+    }
+
+    case "6f-05-fernando-pessoa-meio-ambiente": {
+      drawSpinningRecycleEmblem(
+        ctx,
+        w * 0.51,
+        h * 0.43,
+        w * 0.3,
+        p * Math.PI * 2.1,
+        "#16A34A",
+        0.14
+      );
+      drawFloatingHeartsAndLeaves(ctx, w * 0.51, h * 0.43, p, w, h);
+      drawEcoButterfly(
+        ctx,
+        w * (0.86 - p * 0.72),
+        h * (0.26 - Math.sin(p * Math.PI * 3.5) * 0.045),
+        p * 2.7,
+        "#22C55E",
+        20,
+        Math.sin(p * Math.PI) * 0.95
+      );
+      break;
+    }
+
+    case "6f-06-cuidar-da-vida": {
+      drawSunburstRays(
+        ctx,
+        w * 0.48,
+        h * 0.62,
+        w * 0.32,
+        p * Math.PI * 1.2,
+        "#FACC15",
+        0.16
+      );
+      drawFloatingHeartsAndLeaves(ctx, w * 0.49, h * 0.52, p, w, h);
+      drawEcoButterfly(
+        ctx,
+        w * (0.14 + p * 0.72),
+        h * (0.42 + Math.sin(p * Math.PI * 4) * 0.045),
+        p * 2.8,
+        "#0EA5E9",
+        20,
+        Math.sin(p * Math.PI) * 0.95
+      );
+      break;
+    }
+
+    case "6f-07-lixo-no-chao-nao": {
+      drawSpinningRecycleEmblem(
+        ctx,
+        w * 0.52,
+        h * 0.4,
+        w * 0.25,
+        p * Math.PI * 2.3,
+        "#16A34A",
+        0.16
+      );
+      drawCheckmarkPop(ctx, w * 0.875, h * 0.485, p, 0.32, "#22C55E", 20);
+      drawFlyingRecyclableArc(ctx, {
+        kind: "paper",
+        startX: w * 0.62,
+        startY: h * 0.5,
+        endX: w * 0.77,
+        endY: h * 0.69,
+        peakLift: h * 0.09,
+        progress: p,
+        startAt: 0.38,
+        endAt: 0.78,
+        burstColor: "#16A34A",
+        size: 42,
+      });
+      break;
+    }
+
+    case "6f-08-reciclagem-mundo-limpo": {
+      drawFlyingRecyclableArc(ctx, {
+        kind: "box",
+        startX: w * 0.32,
+        startY: h * 0.44,
+        endX: w * 0.43,
+        endY: h * 0.58,
+        peakLift: h * 0.09,
+        progress: p,
+        startAt: 0.22,
+        endAt: 0.56,
+        burstColor: "#16A34A",
+        size: 42,
+      });
+      drawFlyingRecyclableArc(ctx, {
+        kind: "plastic",
+        startX: w * 0.68,
+        startY: h * 0.42,
+        endX: w * 0.69,
+        endY: h * 0.58,
+        peakLift: h * 0.09,
+        progress: p,
+        startAt: 0.52,
+        endAt: 0.88,
+        burstColor: "#F43F5E",
+        size: 42,
+      });
+      drawFloatingHeartsAndLeaves(ctx, w * 0.52, h * 0.48, p, w, h);
+      drawEcoButterfly(
+        ctx,
+        w * (0.14 + p * 0.72),
+        h * (0.32 + Math.sin(p * Math.PI * 3.5) * 0.045),
+        p * 2.6,
+        "#65A30D",
+        20,
+        Math.sin(p * Math.PI) * 0.95
+      );
+      break;
+    }
+
+    case "6f-09-cuida-da-escola-final": {
+      drawFlyingRecyclableArc(ctx, {
+        kind: "glass",
+        startX: w * 0.16,
+        startY: h * 0.58,
+        endX: w * 0.19,
+        endY: h * 0.78,
+        peakLift: h * 0.09,
+        progress: p,
+        startAt: 0.2,
+        endAt: 0.48,
+        burstColor: "#16A34A",
+        size: 42,
+      });
+      drawFlyingRecyclableArc(ctx, {
+        kind: "plastic",
+        startX: w * 0.45,
+        startY: h * 0.58,
+        endX: w * 0.45,
+        endY: h * 0.78,
+        peakLift: h * 0.09,
+        progress: p,
+        startAt: 0.4,
+        endAt: 0.68,
+        burstColor: "#FACC15",
+        size: 42,
+      });
+      drawFlyingRecyclableArc(ctx, {
+        kind: "paper",
+        startX: w * 0.74,
+        startY: h * 0.58,
+        endX: w * 0.71,
+        endY: h * 0.78,
+        peakLift: h * 0.09,
+        progress: p,
+        startAt: 0.58,
+        endAt: 0.86,
+        burstColor: "#EF4444",
+        size: 42,
+      });
+      drawEcoButterfly(
+        ctx,
+        w * (0.14 + p * 0.72),
+        h * (0.36 + Math.sin(p * Math.PI * 4) * 0.045),
+        p * 2.8,
+        "#16A34A",
+        21,
+        Math.sin(p * Math.PI) * 0.95
+      );
+      drawCelebrationConfetti(ctx, w, h, p);
+      break;
+    }
+
     default:
       break;
   }
