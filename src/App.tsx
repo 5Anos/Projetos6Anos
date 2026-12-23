@@ -788,7 +788,7 @@ export default function App() {
 
   return (
     <main
-      aria-label="Cartazes para manter a Escola Fernando Pessoa Limpa"
+      aria-label="Juntos por uma Escola Melhor, por um Planeta Mais Sustentável"
       data-active-class={activeClassId}
       data-playback-state={
         isExporting ? "exporting" : isPlaying ? "playing" : "paused"
@@ -805,7 +805,7 @@ export default function App() {
             className="w-full text-center text-[15px] font-bold leading-snug tracking-tight text-white/95 sm:text-lg"
             style={{ fontFamily: "'Bricolage Grotesque', sans-serif" }}
           >
-            Cartazes para manter a Escola Fernando Pessoa Limpa
+            Juntos por uma Escola Melhor, por um Planeta Mais Sustentável
           </h1>
           <ClassTabs
             collections={CLASS_COLLECTIONS}
