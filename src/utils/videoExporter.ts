@@ -64,7 +64,7 @@ export function startCanvasAudioRecording(
   const mimeType = pickSupportedMimeType();
   const recorder = new MediaRecorder(
     combinedStream,
-    mimeType ? { mimeType, videoBitsPerSecond: 4_500_000 } : undefined
+    mimeType ? { mimeType, videoBitsPerSecond: 6_000_000 } : undefined
   );
 
   const chunks: BlobPart[] = [];

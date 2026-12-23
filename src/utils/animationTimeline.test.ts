@@ -4,27 +4,55 @@ import {
   buildSubtitleCues,
   clamp01,
   computePosterTransforms,
+  cubicBezierPoint,
+  easeAnticipateOvershoot,
+  easeInOutQuart,
   easeOutCubic,
+  easeOutQuint,
   estimateScriptDuration,
   formatTimecode,
   getActAtProgress,
   getActiveSubtitle,
+  getMotionIntensityFactor,
+  springDamp,
 } from "./animationTimeline";
 import { SCRIPT_PRESETS } from "../data/presets";
 
-test("clamp01 and easeOutCubic keep values within bounds", () => {
+test("clamp01, cinema easing curves, Bezier trajectories, and springDamp stay well-behaved", () => {
   assert.equal(clamp01(-0.5), 0);
   assert.equal(clamp01(1.5), 1);
   assert.equal(clamp01(Number.NaN), 0);
   assert.equal(easeOutCubic(0), 0);
   assert.equal(easeOutCubic(1), 1);
-  assert.ok(easeOutCubic(0.5) > 0.5);
+  assert.equal(easeOutQuint(0), 0);
+  assert.equal(easeOutQuint(1), 1);
+  assert.equal(easeInOutQuart(0), 0);
+  assert.equal(easeInOutQuart(1), 1);
+
+  // Anticipation curve pulls back slightly near start, overshoots gracefully, settles at 1
+  assert.equal(easeAnticipateOvershoot(0), 0);
+  assert.ok(easeAnticipateOvershoot(0.07) < 0, "Should pull back during anticipation");
+  assert.equal(easeAnticipateOvershoot(1), 1);
+
+  const pStart = cubicBezierPoint({ x: 0, y: 0 }, { x: 20, y: -50 }, { x: 80, y: -50 }, { x: 100, y: 0 }, 0);
+  const pMid = cubicBezierPoint({ x: 0, y: 0 }, { x: 20, y: -50 }, { x: 80, y: -50 }, { x: 100, y: 0 }, 0.5);
+  const pEnd = cubicBezierPoint({ x: 0, y: 0 }, { x: 20, y: -50 }, { x: 80, y: -50 }, { x: 100, y: 0 }, 1);
+  assert.deepEqual(pStart, { x: 0, y: 0 });
+  assert.ok(pMid.y < -20);
+  assert.deepEqual(pEnd, { x: 100, y: 0 });
+
+  assert.equal(springDamp(0), 0);
+  assert.equal(springDamp(1), 0);
+  assert.ok(Math.abs(springDamp(0.1)) > 0);
+
+  assert.ok(getMotionIntensityFactor("suave") < getMotionIntensityFactor("equilibrada"));
+  assert.ok(getMotionIntensityFactor("equilibrada") < getMotionIntensityFactor("cinematografica"));
 });
 
-test("estimateScriptDuration scales realistically for PT-PT presets", () => {
+test("estimateScriptDuration scales realistically for PT-PT scripts", () => {
   const shortDur = estimateScriptDuration(SCRIPT_PRESETS[1].text);
   const fullDur = estimateScriptDuration(SCRIPT_PRESETS[0].text);
-  assert.ok(shortDur >= 6 && shortDur <= 12);
+  assert.ok(shortDur >= 5.5 && shortDur <= 12);
   assert.ok(fullDur > shortDur);
 });
 

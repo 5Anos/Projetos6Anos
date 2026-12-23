@@ -38,7 +38,7 @@ export const POSTER_CROP_BOXES: Record<PosterSpriteKey, CropBox> = {
   line1: { x: 0.175, y: 0.255, w: 0.72, h: 0.066 },
   line2: { x: 0.245, y: 0.32, w: 0.515, h: 0.056 },
   line3: { x: 0.235, y: 0.376, w: 0.525, h: 0.062 },
-  girl: { x: 0.345, y: 0.452, w: 0.425, h: 0.332 },
+  girl: { x: 0.345, y: 0.452, w: 0.425, h: 0.307 },
   bins: { x: 0.195, y: 0.76, w: 0.585, h: 0.218 },
 };
 

@@ -139,6 +139,92 @@ async function callTtsModel(
   };
 }
 
+function wrapPcm16AsWav(pcm: Buffer, sampleRate = 24000, channels = 1): Buffer {
+  const header = Buffer.alloc(44);
+  const byteRate = sampleRate * channels * 2;
+  const blockAlign = channels * 2;
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
+
+async function callPreviewTtsFallback(
+  text: string,
+  voice: string,
+  fullStyle: string
+): Promise<CachedAudio> {
+  const previewModels = [
+    "gemini-3.1-flash-tts-preview",
+    "gemini-2.5-flash-preview-tts",
+  ];
+  let lastErr: unknown;
+
+  for (const model of previewModels) {
+    try {
+      const response = await audioAi.models.generateContent({
+        model,
+        contents: [
+          {
+            parts: [
+              {
+                text: `Lê EXATAMENTE o texto seguinte em Português europeu de Portugal (pt-PT, sotaque de Portugal continental), sem acrescentar nem alterar nenhuma palavra (${fullStyle}):\n\n${text}`,
+              },
+            ],
+          },
+        ],
+        config: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: {
+                voiceName: voice,
+              },
+            },
+          },
+        },
+      });
+
+      const part = response.candidates?.[0]?.content?.parts?.[0];
+      const inlineData = part?.inlineData;
+      if (!inlineData?.data) {
+        throw new Error("O serviço de voz alternativo não devolveu dados de áudio.");
+      }
+
+      const rawBuf = Buffer.from(inlineData.data, "base64");
+      const mime = inlineData.mimeType || "audio/L16;codec=pcm;rate=24000";
+      if (mime.toLowerCase().includes("pcm") || mime.toLowerCase().includes("l16")) {
+        const rateMatch = mime.match(/rate=(\d+)/i);
+        const rate = rateMatch ? Number(rateMatch[1]) : 24000;
+        const wavBuf = wrapPcm16AsWav(rawBuf, rate, 1);
+        return {
+          audioBase64: wavBuf.toString("base64"),
+          mimeType: "audio/wav",
+        };
+      }
+
+      return {
+        audioBase64: inlineData.data,
+        mimeType: mime,
+      };
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  throw lastErr;
+}
+
 // Track whether flash-tts hit a rate limit so subsequent requests try lite-tts immediately
 let flashRateLimitedUntil = 0;
 
@@ -147,7 +233,7 @@ async function generatePtPtSpeech(
   voice: string,
   style: string
 ): Promise<CachedAudio> {
-  const fullStyle = `${style}. Falar sempre em Português europeu de Portugal (pt-PT, pronúncia de Portugal continental), com dicção nítida e ritmo natural.`;
+  const fullStyle = `${style}. Falar sempre em Português europeu de Portugal (pt-PT, pronúncia de Portugal continental), com dicção nítida e ritmo natural, lendo exclusivamente o texto fornecido sem inventar palavras.`;
 
   const modelsToTry: Array<"gemini-3.8-flash-tts" | "gemini-3.8-flash-lite-tts"> =
     Date.now() < flashRateLimitedUntil
@@ -160,11 +246,13 @@ async function generatePtPtSpeech(
       return await callTtsModel(model, text, voice, fullStyle);
     } catch (err) {
       lastError = err;
-      if (model === "gemini-3.8-flash-tts" && isRateLimitError(err)) {
-        flashRateLimitedUntil = Date.now() + 15 * 60 * 1000;
-        console.warn(
-          "[/api/tts] gemini-3.8-flash-tts rate-limited; falling back to gemini-3.8-flash-lite-tts"
-        );
+      if (isRateLimitError(err)) {
+        if (model === "gemini-3.8-flash-tts") {
+          flashRateLimitedUntil = Date.now() + 15 * 60 * 1000;
+          console.warn(
+            "[/api/tts] gemini-3.8-flash-tts rate-limited; trying fallback"
+          );
+        }
         continue;
       }
       const status = getErrorStatusCode(err);
@@ -180,7 +268,12 @@ async function generatePtPtSpeech(
     }
   }
 
-  throw lastError;
+  // Fallback to gemini-2.5-flash-preview-tts when 3.8 TTS quota is exhausted
+  try {
+    return await callPreviewTtsFallback(text, voice, fullStyle);
+  } catch (fallbackErr) {
+    throw fallbackErr ?? lastError;
+  }
 }
 
 async function startServer() {
@@ -214,9 +307,9 @@ async function startServer() {
       res.status(400).json({ error: "Escreva o texto da locução antes de gerar o áudio." });
       return;
     }
-    if (rawText.length > 1800) {
+    if (rawText.length > 3600) {
       res.status(400).json({
-        error: "O texto da locução é demasiado longo (máximo de 1800 carateres).",
+        error: "O texto da locução é demasiado longo (máximo de 3600 carateres).",
       });
       return;
     }

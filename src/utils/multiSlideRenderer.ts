@@ -1,23 +1,41 @@
 import type { VideoSlideConfig } from "../data/videoSlides";
 import {
   computePosterTransforms,
+  easeInOutQuart,
+  type MotionIntensity,
   type SubtitleCue,
 } from "./animationTimeline";
 import {
+  sampleSpeechEnergy,
+  type SpeechAudioProfile,
+} from "./audioSplit";
+import {
+  drawAcousticPulseWaves,
   drawCelebrationConfetti,
   drawCheckmarkPop,
   drawEcoButterfly,
   drawFloatingHeartsAndLeaves,
+  drawFloatingPollenParticles,
   drawFlyingRecyclableArc,
-  drawLeafCurtainTransition,
+  drawFocalSpotlight,
+  drawGrowingSprout,
+  drawImpactBurst,
+  drawKineticTitleSweep,
   drawPaperAirplane,
   drawSpinningRecycleEmblem,
   drawSunburstRays,
+  renderSlideTransition,
 } from "./ecoMotionEffects";
 import {
   computeGenericSlideMotion,
+  computeZonesChoreography,
+  getMotionIntensityFactor,
   type ActiveSequenceState,
 } from "./multiSlideTimeline";
+import {
+  buildKineticPosterLayers,
+  type KineticPosterLayers,
+} from "./posterBands";
 import { renderPosterFrame } from "./posterCanvasRenderer";
 import type { PosterAssets } from "./posterSprites";
 
@@ -28,6 +46,8 @@ export type LoadedSlideAsset = {
   sampledBgColor: string;
   /** Dedicated 7-sprite layer pack for Slide 1 of Turma 6.º A */
   poster1Assets?: PosterAssets;
+  /** Auto-detected multi-band layers for kinetic posters so every poster animates part-by-part */
+  kineticLayers?: KineticPosterLayers;
 };
 
 function sampleDominantBorderColor(
@@ -73,19 +93,33 @@ function sampleDominantBorderColor(
   }
 }
 
+function hashSlideId(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) {
+    h = (h * 31 + id.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h);
+}
+
 export function createLoadedSlideAsset(
   config: VideoSlideConfig,
   image: HTMLImageElement,
   poster1Assets?: PosterAssets
 ): LoadedSlideAsset {
+  const sampledBgColor =
+    config.animationMode === "zoned"
+      ? sampleDominantBorderColor(image, config.bgColor)
+      : config.bgColor;
+  const kineticLayers =
+    config.animationMode === "kinetic"
+      ? buildKineticPosterLayers(image, sampledBgColor, hashSlideId(config.id))
+      : undefined;
   return {
     config,
     image,
-    sampledBgColor:
-      config.animationMode === "zoned"
-        ? sampleDominantBorderColor(image, config.bgColor)
-        : config.bgColor,
+    sampledBgColor,
     poster1Assets,
+    kineticLayers,
   };
 }
 
@@ -1948,7 +1982,9 @@ function renderSingleSlideToContext(
   asset: LoadedSlideAsset,
   localTime: number,
   localDuration: number,
-  reducedMotion: boolean
+  reducedMotion: boolean,
+  intensity: MotionIntensity = "equilibrada",
+  speechProfile: SpeechAudioProfile | null = null
 ) {
   const w = ctx.canvas.width;
   const h = ctx.canvas.height;
@@ -1956,13 +1992,26 @@ function renderSingleSlideToContext(
 
   // Slide 1 of Turma 6.º A uses its dedicated 7-sprite layer choreography
   if (config.animationMode === "poster1-sprites" && asset.poster1Assets) {
-    const frame = computePosterTransforms(localTime, localDuration, reducedMotion);
+    const progress = localTime / Math.max(0.1, localDuration);
+    const speechEnergy = sampleSpeechEnergy(speechProfile, progress);
+    const frame = computePosterTransforms(localTime, localDuration, reducedMotion, {
+      intensity,
+      speechEnergy,
+    });
     renderPosterFrame(ctx, asset.poster1Assets, frame, {
       viewMode: "animated",
       showSubtitles: false,
       activeSubtitle: null,
     });
     if (!reducedMotion) {
+      drawFloatingPollenParticles(
+        ctx,
+        w,
+        h,
+        frame.progress,
+        config.accentColors,
+        0.65
+      );
       renderSlideStoryEffects(ctx, config.id, frame.progress, w, h);
     }
     return;
@@ -1972,20 +2021,30 @@ function renderSingleSlideToContext(
     config,
     localTime,
     localDuration,
-    reducedMotion
+    reducedMotion,
+    { intensity, speechProfile }
   );
 
   ctx.clearRect(0, 0, w, h);
 
-  // 1. Clean matched poster background fill
+  // 1. Clean matched poster background fill with gentle living cinema gradient
   ctx.fillStyle = asset.sampledBgColor;
   ctx.fillRect(0, 0, w, h);
+
+  if (config.animationMode === "kinetic" && !reducedMotion) {
+    const stageBg = ctx.createLinearGradient(0, 0, w, h);
+    stageBg.addColorStop(0, `${config.accentColors[0]}26`);
+    stageBg.addColorStop(0.5, "rgba(255, 255, 255, 0.04)");
+    stageBg.addColorStop(1, `${config.accentColors[1]}28`);
+    ctx.fillStyle = stageBg;
+    ctx.fillRect(0, 0, w, h);
+  }
 
   const imgW = image.naturalWidth || image.width || w;
   const imgH = image.naturalHeight || image.height || h;
   const fit = computeContainRect(imgW, imgH, w, h);
 
-  // 2. Render poster artwork with part-by-part zoned animation or 3-stage story camera
+  // 2. Render poster artwork with part-by-part zoned animation or floating cinema paper stage
   ctx.save();
   ctx.globalAlpha = motion.cardOpacity;
   ctx.translate(
@@ -2025,36 +2084,294 @@ function renderSingleSlideToContext(
       ctx.globalAlpha = zState.opacity;
       ctx.translate(cx + zState.tx * w, cy + zState.ty * h);
       if (zState.rotation !== 0) ctx.rotate(zState.rotation);
-      if (zState.scale !== 1) ctx.scale(zState.scale, zState.scale);
+      if (zState.scaleX !== 1 || zState.scaleY !== 1) {
+        ctx.scale(zState.scaleX, zState.scaleY);
+      }
       ctx.drawImage(image, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
       ctx.restore();
+
+      // Crisp 6A-Slide-1-style kinetic highlight ribbon across the top headline zone
+      if (!reducedMotion && idx === 0 && zState.opacity > 0.7) {
+        drawKineticTitleSweep(
+          ctx,
+          dx + zState.tx * w,
+          dy + zState.ty * h,
+          dw,
+          dh,
+          motion.progress,
+          config.accentColors[0]
+        );
+      }
+
+      // Celebratory contact burst when focal zones snap into place
+      if (
+        !reducedMotion &&
+        (idx === 1 || idx === 2) &&
+        zState.landingPulse > 0.04 &&
+        zState.landingPulse < 0.92
+      ) {
+        drawImpactBurst(
+          ctx,
+          cx,
+          cy,
+          zState.landingPulse,
+          config.accentColors[idx % config.accentColors.length],
+          Math.min(54, Math.min(dw, dh) * 0.36)
+        );
+      }
     });
+
+    // Signature vocal acoustic pulse waves near the poster's upper edge
+    if (!reducedMotion) {
+      const dir = hashSlideId(config.id) % 2 === 0 ? 1 : -1;
+      drawAcousticPulseWaves(
+        ctx,
+        dir === 1 ? fit.x + fit.w * 0.87 : fit.x + fit.w * 0.13,
+        fit.y + fit.h * 0.13,
+        motion.progress,
+        motion.speechEnergy,
+        config.accentColors[0],
+        dir
+      );
+    }
   } else {
-    ctx.drawImage(image, 0, 0, imgW, imgH, fit.x, fit.y, fit.w, fit.h);
+    // Floating cinema poster card with soft depth shadow & 4-act smart multi-band choreography
+    ctx.save();
+    if (!reducedMotion) {
+      ctx.shadowColor = "rgba(10, 22, 30, 0.28)";
+      ctx.shadowBlur = 26;
+      ctx.shadowOffsetY = 10;
+    }
+    const r = 18;
+    ctx.beginPath();
+    ctx.moveTo(fit.x + r, fit.y);
+    ctx.lineTo(fit.x + fit.w - r, fit.y);
+    ctx.quadraticCurveTo(fit.x + fit.w, fit.y, fit.x + fit.w, fit.y + r);
+    ctx.lineTo(fit.x + fit.w, fit.y + fit.h - r);
+    ctx.quadraticCurveTo(
+      fit.x + fit.w,
+      fit.y + fit.h,
+      fit.x + fit.w - r,
+      fit.y + fit.h
+    );
+    ctx.lineTo(fit.x + r, fit.y + fit.h);
+    ctx.quadraticCurveTo(fit.x, fit.y + fit.h, fit.x, fit.y + fit.h - r);
+    ctx.lineTo(fit.x, fit.y + r);
+    ctx.quadraticCurveTo(fit.x, fit.y, fit.x + r, fit.y);
+    ctx.closePath();
+    ctx.fillStyle = asset.sampledBgColor;
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.clip();
+
+    if (asset.kineticLayers && !reducedMotion) {
+      const { ambientBackdrop, bandCanvases, bandRects, bands } =
+        asset.kineticLayers;
+
+      // Color-matched soft-focus backdrop ensures zero harsh seams during 4-act band entrances
+      ctx.drawImage(ambientBackdrop, fit.x, fit.y, fit.w, fit.h);
+
+      const categoryBias = config.cinemaProfile?.intensityBias ?? 1.0;
+      const legibilityDamp =
+        config.cinemaProfile?.category === "typography" ? 0.78 : 1.0;
+      const bandGain =
+        getMotionIntensityFactor(intensity) * categoryBias * legibilityDamp;
+      const settleDamp =
+        motion.progress > 0.86
+          ? 1 - easeInOutQuart((motion.progress - 0.86) / 0.14)
+          : 1;
+
+      const bandStates = computeZonesChoreography(
+        bands,
+        motion.progress,
+        motion.speechEnergy,
+        motion.hierarchy.highlight,
+        bandGain,
+        settleDamp,
+        false
+      );
+
+      bands.forEach((band, idx) => {
+        const bState = bandStates[idx];
+        const bCanvas = bandCanvases[idx];
+        const bRect = bandRects[idx];
+        if (!bState || !bCanvas || !bRect || bState.opacity <= 0.005) return;
+
+        const dy = fit.y + bRect.yRatio * fit.h;
+        const dh = bRect.hRatio * fit.h;
+        const cx = fit.x + fit.w / 2;
+        const cy = dy + dh / 2;
+
+        ctx.save();
+        ctx.globalAlpha = bState.opacity;
+        // Keep vertical spring & squash-stretch vivid while keeping horizontal/rotation edges seamless inside the card
+        const isArriving = motion.progress < band.enterEnd + 0.08;
+        const xScale = isArriving ? 0.42 : 0.28;
+        const yScale = isArriving ? 0.72 : 0.56;
+        const rotScale = isArriving ? 0.48 : 0.34;
+        ctx.translate(
+          cx + bState.tx * fit.w * xScale,
+          cy + bState.ty * fit.h * yScale
+        );
+        if (bState.rotation !== 0) ctx.rotate(bState.rotation * rotScale);
+        if (bState.scaleX !== 1 || bState.scaleY !== 1) {
+          ctx.scale(bState.scaleX, bState.scaleY);
+        }
+        ctx.drawImage(bCanvas, -fit.w / 2, -dh / 2, fit.w, dh);
+        ctx.restore();
+
+        // Signature kinetic title highlight sweep over the headline band (Band 0)
+        if (idx === 0 && bState.opacity > 0.7) {
+          drawKineticTitleSweep(
+            ctx,
+            fit.x,
+            fit.y + band.y * fit.h + bState.ty * fit.h * yScale,
+            fit.w,
+            band.h * fit.h,
+            motion.progress,
+            config.accentColors[0]
+          );
+        }
+
+        // Celebratory contact burst right as middle hero & footer bands land
+        if (
+          (idx === 1 || idx === 2) &&
+          bState.landingPulse > 0.04 &&
+          bState.landingPulse < 0.92
+        ) {
+          const burstX =
+            idx === 1 ? fit.x + fit.w * 0.22 : fit.x + fit.w * 0.78;
+          drawImpactBurst(
+            ctx,
+            burstX,
+            cy,
+            bState.landingPulse,
+            config.accentColors[idx % config.accentColors.length],
+            46
+          );
+        }
+      });
+
+      // Cross-lock seamlessly to the razor-sharp unfeathered original on final settle
+      if (motion.progress >= 0.88) {
+        const crispAlpha = Math.min(1, (motion.progress - 0.88) / 0.1);
+        ctx.save();
+        ctx.globalAlpha = crispAlpha;
+        ctx.drawImage(image, 0, 0, imgW, imgH, fit.x, fit.y, fit.w, fit.h);
+        ctx.restore();
+      }
+    } else {
+      ctx.drawImage(image, 0, 0, imgW, imgH, fit.x, fit.y, fit.w, fit.h);
+    }
+
+    // Subtle silk light-ribbon sweeping gently down the poster on arrival (0.0 -> 0.24)
+    if (!reducedMotion && motion.progress < 0.24) {
+      const sweepT = motion.progress / 0.24;
+      const bandY = fit.y + sweepT * fit.h;
+      const silk = ctx.createLinearGradient(0, bandY - 90, 0, bandY + 90);
+      silk.addColorStop(0, "rgba(255,255,255,0)");
+      silk.addColorStop(0.5, `rgba(255,255,255,${(1 - sweepT) * 0.24})`);
+      silk.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = silk;
+      ctx.fillRect(fit.x, fit.y, fit.w, fit.h);
+    }
+
+    // Voice-synced gentle reading luminance gliding top -> middle -> bottom with narration
+    if (!reducedMotion && motion.progress > 0.08 && motion.progress < 0.94) {
+      const readY = fit.y + fit.h * (0.18 + motion.progress * 0.66);
+      const auraAlpha = 0.07 + motion.speechEnergy * 0.09;
+      const aura = ctx.createRadialGradient(
+        fit.x + fit.w * 0.5,
+        readY,
+        fit.w * 0.05,
+        fit.x + fit.w * 0.5,
+        readY,
+        fit.w * 0.55
+      );
+      aura.addColorStop(0, `rgba(255, 255, 255, ${auraAlpha})`);
+      aura.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = aura;
+      ctx.fillRect(fit.x, fit.y, fit.w, fit.h);
+    }
+    ctx.restore();
+
+    // Signature vocal acoustic pulse waves radiating cleanly beside the poster's upper corner
+    if (!reducedMotion) {
+      const dir = hashSlideId(config.id) % 2 === 0 ? 1 : -1;
+      drawAcousticPulseWaves(
+        ctx,
+        dir === 1 ? fit.x + fit.w * 0.88 : fit.x + fit.w * 0.12,
+        fit.y + fit.h * 0.14,
+        motion.progress,
+        motion.speechEnergy,
+        config.accentColors[0],
+        dir
+      );
+    }
   }
 
-  // 3. Bespoke continuous 2D story animations locked directly to this poster's artwork coordinates
+  // 3. Level 2 Narrative: Bespoke continuous 2D story animations locked to poster coordinates
   if (!reducedMotion) {
     renderSlideStoryEffects(ctx, config.id, motion.progress, w, h);
+    if (
+      config.cinemaProfile?.category === "landscape" ||
+      config.animationMode === "kinetic"
+    ) {
+      drawGrowingSprout(
+        ctx,
+        w * 0.065,
+        h * 0.95,
+        motion.progress,
+        0.12,
+        config.accentColors[0],
+        26
+      );
+      drawGrowingSprout(
+        ctx,
+        w * 0.935,
+        h * 0.95,
+        motion.progress,
+        0.24,
+        config.accentColors[1],
+        24
+      );
+    }
   }
   ctx.restore();
 
-  // 4. Subtle living sunlight wash
-  const sunShift = Math.sin(motion.progress * Math.PI * 2) * w * 0.07;
+  // 4. Level 1 Ambient: Living sunlight wash & depth-layered eco-pollen motes
+  const sunShift =
+    Math.sin(motion.progress * Math.PI * 2) * w * 0.08 + motion.parallaxX * w;
   const radial = ctx.createRadialGradient(
     w * 0.78 + sunShift,
-    h * 0.14,
+    h * 0.14 + motion.parallaxY * h,
     w * 0.04,
     w * 0.78 + sunShift,
-    h * 0.14,
+    h * 0.14 + motion.parallaxY * h,
     w * 0.85
   );
-  radial.addColorStop(0, "rgba(255, 255, 255, 0.14)");
+  radial.addColorStop(
+    0,
+    `rgba(255, 255, 255, ${0.12 + motion.hierarchy.ambient * 0.07})`
+  );
   radial.addColorStop(1, "rgba(255, 255, 255, 0)");
   ctx.fillStyle = radial;
   ctx.fillRect(0, 0, w, h);
 
-  // 5. Drifting eco-leaves along the margins
+  if (!reducedMotion) {
+    drawFloatingPollenParticles(
+      ctx,
+      w,
+      h,
+      motion.progress,
+      config.accentColors,
+      motion.hierarchy.ambient,
+      motion.parallaxX,
+      motion.parallaxY
+    );
+  }
+
+  // 5. Level 1 Ambient: Drifting eco-leaves along the margins
   for (const leaf of motion.leaves) {
     ctx.save();
     ctx.globalAlpha = leaf.opacity;
@@ -2067,7 +2384,20 @@ function renderSingleSlideToContext(
     ctx.restore();
   }
 
-  // 6. Four-point eco-sparkles on slide climax
+  // 6. Level 3 Highlight: Subtle speech-synced focal luminance & four-point sparkles
+  if (!reducedMotion && motion.focalHighlight > 0.04) {
+    const fp = config.cinemaProfile?.focalPoint ?? { x: 0.5, y: 0.5 };
+    drawFocalSpotlight(
+      ctx,
+      w,
+      h,
+      fp.x,
+      fp.y,
+      motion.focalHighlight * 0.82,
+      config.accentColors[0]
+    );
+  }
+
   for (const sp of motion.sparkles) {
     if (sp.opacity > 0.02) {
       drawFourPointSparkle(
@@ -2092,7 +2422,7 @@ function renderSingleSlideToContext(
       h * 0.35
     );
     sheen.addColorStop(0, "rgba(255, 255, 255, 0)");
-    sheen.addColorStop(0.5, "rgba(255, 255, 255, 0.24)");
+    sheen.addColorStop(0.5, "rgba(255, 255, 255, 0.22)");
     sheen.addColorStop(1, "rgba(255, 255, 255, 0)");
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, w, h);
@@ -2137,12 +2467,20 @@ export class MultiSlideRenderer {
     slides: LoadedSlideAsset[],
     seqState: ActiveSequenceState,
     activeSubtitle: SubtitleCue | null,
-    reducedMotion: boolean
+    reducedMotion: boolean,
+    options?: {
+      intensity?: MotionIntensity;
+      speechProfiles?: Array<SpeechAudioProfile | null>;
+    }
   ) {
     const w = ctx.canvas.width;
     const h = ctx.canvas.height;
     const activeSlide = slides[seqState.slideIndex];
     if (!activeSlide) return;
+
+    const intensity = options?.intensity ?? "equilibrada";
+    const activeProfile =
+      options?.speechProfiles?.[seqState.slideIndex] ?? null;
 
     const prevSlide =
       seqState.previousSlideIndex !== null
@@ -2150,49 +2488,53 @@ export class MultiSlideRenderer {
         : null;
 
     if (prevSlide && seqState.transitionProgress < 0.999 && !reducedMotion) {
-      if (this.cachedPrevSlideId !== prevSlide.config.id) {
-        renderSingleSlideToContext(this.prevCtx, prevSlide, 10, 10, false);
-        this.cachedPrevSlideId = prevSlide.config.id;
+      const prevCacheKey = `${prevSlide.config.id}:${intensity}`;
+      if (this.cachedPrevSlideId !== prevCacheKey) {
+        const prevProfile =
+          seqState.previousSlideIndex !== null
+            ? (options?.speechProfiles?.[seqState.previousSlideIndex] ?? null)
+            : null;
+        renderSingleSlideToContext(
+          this.prevCtx,
+          prevSlide,
+          10,
+          10,
+          false,
+          intensity,
+          prevProfile
+        );
+        this.cachedPrevSlideId = prevCacheKey;
       }
       renderSingleSlideToContext(
         this.currCtx,
         activeSlide,
         seqState.localTime,
         seqState.localDuration,
-        false
+        false,
+        intensity,
+        activeProfile
       );
 
-      const t = seqState.transitionProgress;
-      ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = "#0E1519";
-      ctx.fillRect(0, 0, w, h);
-
-      ctx.save();
-      ctx.globalAlpha = 1 - t;
-      const outScale = 1 - 0.06 * t;
-      ctx.translate(w / 2 - w * 0.1 * t, h / 2);
-      ctx.rotate(-0.025 * t);
-      ctx.scale(outScale, outScale);
-      ctx.drawImage(this.prevBuffer, -w / 2, -h / 2, w, h);
-      ctx.restore();
-
-      ctx.save();
-      ctx.globalAlpha = t;
-      const inScale = 1.045 - 0.045 * t;
-      ctx.translate(w / 2 + w * 0.1 * (1 - t), h / 2);
-      ctx.rotate(0.02 * (1 - t));
-      ctx.scale(inScale, inScale);
-      ctx.drawImage(this.currBuffer, -w / 2, -h / 2, w, h);
-      ctx.restore();
-
-      drawLeafCurtainTransition(ctx, w, h, t);
+      renderSlideTransition(
+        ctx,
+        this.prevBuffer,
+        this.currBuffer,
+        w,
+        h,
+        seqState.transitionProgress,
+        seqState.transitionType,
+        activeSlide.config.accentColors,
+        activeSlide.config.cinemaProfile?.focalPoint ?? { x: 0.5, y: 0.5 }
+      );
     } else {
       renderSingleSlideToContext(
         ctx,
         activeSlide,
         seqState.localTime,
         seqState.localDuration,
-        reducedMotion
+        reducedMotion,
+        intensity,
+        activeProfile
       );
     }
     void activeSubtitle;

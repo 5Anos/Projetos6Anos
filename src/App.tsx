@@ -19,7 +19,14 @@ import {
 } from "./data/videoSlides";
 import { formatTimecode } from "./utils/animationTimeline";
 import { resolvePublicAssetUrl } from "./utils/assetUrl";
-import { findSilenceSplitPoints, sliceAudioBuffer } from "./utils/audioSplit";
+import {
+  extractSpeechEnvelope,
+  resolveSlideCutPoints,
+  sampleSpeechEnergy,
+  sliceAudioBuffer,
+  trimAudioSegmentBounds,
+  type SpeechAudioProfile,
+} from "./utils/audioSplit";
 import { EcoAudioEngine, type TimedVoiceClip } from "./utils/audioEngine";
 import {
   createLoadedSlideAsset,
@@ -28,9 +35,9 @@ import {
 } from "./utils/multiSlideRenderer";
 import {
   computeSequenceLayout,
+  computeSlideDurationForVoice,
   estimateDefaultSlideDurations,
   getSequenceFrameState,
-  SLIDE_TAIL_BREATH,
 } from "./utils/multiSlideTimeline";
 import { extractPosterAssets } from "./utils/posterSprites";
 import {
@@ -52,9 +59,11 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 
 type CachedClassAudio = {
   buffers: Array<AudioBuffer | null>;
+  speechProfiles: Array<SpeechAudioProfile | null>;
   durations: number[];
   loadedCount: number;
 };
+
 
 function readInitialClassId(): ClassId {
   if (typeof window === "undefined") return "6A";
@@ -78,6 +87,7 @@ export default function App() {
   const audioCacheRef = useRef<Map<ClassId, CachedClassAudio>>(new Map());
   const audioEngineRef = useRef<EcoAudioEngine | null>(null);
   const voiceBuffersRef = useRef<Array<AudioBuffer | null>>([]);
+  const speechProfilesRef = useRef<Array<SpeechAudioProfile | null>>([]);
   const recorderRef = useRef<ActiveVideoRecorder | null>(null);
   const rafRef = useRef<number | null>(null);
   const autostartConsumedRef = useRef(false);
@@ -162,20 +172,28 @@ export default function App() {
         slides,
         {
           slideIndex: 0,
-          localTime: settledDuration * 0.42,
+          localTime: settledDuration * 0.62,
           localDuration: settledDuration,
-          localProgress: 0.42,
+          localProgress: 0.62,
           previousSlideIndex: null,
           transitionProgress: 1,
+          transitionType: firstSeg?.transitionType ?? "organicDissolve",
         },
         null,
-        false
+        false,
+        {
+          intensity: "cinematografica",
+          speechProfiles: speechProfilesRef.current,
+        }
       );
       return;
     }
 
     const seqState = getSequenceFrameState(currentLayout, timeSec);
-    renderer.renderFrame(ctx, slides, seqState, null, false);
+    renderer.renderFrame(ctx, slides, seqState, null, false, {
+      intensity: "cinematografica",
+      speechProfiles: speechProfilesRef.current,
+    });
   }, []);
 
   const stopPlayback = useCallback(() => {
@@ -280,6 +298,7 @@ export default function App() {
     const cachedAudio = audioCacheRef.current.get(activeClassId);
     if (cachedAudio && audioRetryNonce === 0) {
       voiceBuffersRef.current = cachedAudio.buffers;
+      speechProfilesRef.current = cachedAudio.speechProfiles;
       const nextLayout = computeSequenceLayout(cachedAudio.durations, slides);
       layoutRef.current = nextLayout;
       setSlideDurations(cachedAudio.durations);
@@ -307,6 +326,7 @@ export default function App() {
     layoutRef.current = initialLayout;
     setSlideDurations(defaultDurs);
     voiceBuffersRef.current = slides.map(() => null);
+    speechProfilesRef.current = slides.map(() => null);
     audioEngineRef.current?.setVoiceClips([]);
 
     async function loadClassAudio() {
@@ -315,6 +335,9 @@ export default function App() {
       setAudioLoadedCount(0);
 
       const decodedBuffers: Array<AudioBuffer | null> = slides.map(() => null);
+      const decodedProfiles: Array<SpeechAudioProfile | null> = slides.map(
+        () => null
+      );
       const decodedDurations: Array<number | null> = slides.map(() => null);
       let loadedSlides = 0;
       let firstError: string | null = null;
@@ -370,22 +393,37 @@ export default function App() {
 
         if (cancelled || !batchBuffer) return;
 
+        const channelData = batchBuffer.getChannelData(0);
         const weights = slides.map((s) => Math.max(20, s.ptNarration.length));
-        const cuts = findSilenceSplitPoints(
-          batchBuffer.getChannelData(0),
+        const cuts = resolveSlideCutPoints(
+          channelData,
           batchBuffer.sampleRate,
-          weights
+          weights,
+          collection.prebuiltAudioCuts
         );
 
         slides.forEach((_slide, idx) => {
-          const segBuf = sliceAudioBuffer(
-            batchBuffer,
+          const trimmed = trimAudioSegmentBounds(
+            channelData,
+            batchBuffer.sampleRate,
             cuts[idx],
             cuts[idx + 1]
           );
+          const segBuf = sliceAudioBuffer(
+            batchBuffer,
+            trimmed.startSec,
+            trimmed.endSec
+          );
+          const speechProfile = extractSpeechEnvelope(
+            segBuf.getChannelData(0),
+            segBuf.sampleRate,
+            48
+          );
           decodedBuffers[idx] = segBuf;
+          decodedProfiles[idx] = speechProfile;
           decodedDurations[idx] = segBuf.duration;
           voiceBuffersRef.current[idx] = segBuf;
+          speechProfilesRef.current[idx] = speechProfile;
         });
 
         loadedSlides = slides.length;
@@ -400,9 +438,8 @@ export default function App() {
       if (cancelled) return;
 
       const finalDurations = decodedDurations.map((d, idx) => {
-        if (d !== null && d > 1) {
-          const lead = idx === 0 ? 0.04 : 0.24;
-          return Math.round((lead + d + SLIDE_TAIL_BREATH) * 100) / 100;
+        if (d !== null && d > 0.5) {
+          return computeSlideDurationForVoice(d, idx);
         }
         return defaultDurs[idx];
       });
@@ -427,6 +464,7 @@ export default function App() {
       if (clips.length === slides.length) {
         audioCacheRef.current.set(activeClassId, {
           buffers: decodedBuffers,
+          speechProfiles: decodedProfiles,
           durations: finalDurations,
           loadedCount: loadedSlides,
         });
@@ -466,9 +504,12 @@ export default function App() {
     const tickIdle = (now: number) => {
       if (now - lastDraw >= 40) {
         lastDraw = now;
-        const elapsed = ((now - startPerf) / 1000) % previewCycleSec;
+        const cyclePhase =
+          (((now - startPerf) / 1000) % previewCycleSec) / previewCycleSec;
+        const wave = 0.5 - 0.5 * Math.cos(cyclePhase * Math.PI * 2);
+        const previewProgress = 0.56 + wave * 0.28;
         const firstSegDur = layoutRef.current.segments[0]?.duration ?? 9;
-        const previewTime = (elapsed / previewCycleSec) * firstSegDur;
+        const previewTime = previewProgress * firstSegDur;
         const canvas = canvasRef.current;
         const renderer = rendererRef.current;
         const slides = slideAssetsRef.current;
@@ -482,12 +523,19 @@ export default function App() {
                 slideIndex: 0,
                 localTime: previewTime,
                 localDuration: firstSegDur,
-                localProgress: previewTime / Math.max(0.1, firstSegDur),
+                localProgress: previewProgress,
                 previousSlideIndex: null,
                 transitionProgress: 1,
+                transitionType:
+                  layoutRef.current.segments[0]?.transitionType ??
+                  "organicDissolve",
               },
               null,
-              false
+              false,
+              {
+                intensity: "cinematografica",
+                speechProfiles: speechProfilesRef.current,
+              }
             );
           }
         }
@@ -581,11 +629,26 @@ export default function App() {
       audioEngineRef.current?.startPlayback(clampedStart, 1);
 
       const startPerf = performance.now();
+      let fallbackStartPerf: number | null = null;
       let lastCommit = startPerf;
 
       const tick = (now: number) => {
-        const elapsed = Math.max(0, (now - startPerf) / 1000);
-        const nextTime = clampedStart + elapsed;
+        const engineTime = audioEngineRef.current?.getPlaybackTime();
+        let nextTime: number;
+        if (engineTime !== null && engineTime !== undefined) {
+          nextTime = Math.max(clampedStart, engineTime);
+        } else {
+          // Wait briefly for AudioContext.resume() before falling back to wall clock (e.g. headless browser)
+          const waitedMs = now - startPerf;
+          if (waitedMs < 250) {
+            nextTime = clampedStart;
+          } else {
+            if (fallbackStartPerf === null) {
+              fallbackStartPerf = now;
+            }
+            nextTime = clampedStart + Math.max(0, (now - fallbackStartPerf) / 1000);
+          }
+        }
         const activeLayout = layoutRef.current;
         const activeTotal = activeLayout.totalDuration;
         const slideCount = activeCollectionRef.current.slides.length;
@@ -607,10 +670,16 @@ export default function App() {
         currentTimeRef.current = nextTime;
         const seqState = getSequenceFrameState(activeLayout, nextTime);
         paintFrame(nextTime, false);
+        const speechEnergy = sampleSpeechEnergy(
+          speechProfilesRef.current[seqState.slideIndex],
+          seqState.localProgress
+        );
+        audioEngineRef.current?.setSpeechActivity(speechEnergy);
         audioEngineRef.current?.triggerSlideCues(
           seqState.slideIndex,
           seqState.localProgress,
-          slideCount
+          slideCount,
+          seqState.transitionType
         );
 
         if (now - lastCommit >= 65) {
@@ -719,7 +788,7 @@ export default function App() {
 
   return (
     <main
-      aria-label="Vídeos animados de reciclagem por turma em Português de Portugal"
+      aria-label="Cartazes para manter a Escola Fernando Pessoa Limpa"
       data-active-class={activeClassId}
       data-playback-state={
         isExporting ? "exporting" : isPlaying ? "playing" : "paused"
@@ -727,16 +796,16 @@ export default function App() {
       data-active-slide={activeSlideIndex + 1}
       data-total-slides={activeSlides.length}
       data-audio-loaded={audioLoadedCount}
-      className="flex min-h-screen w-full flex-col items-center justify-center bg-[#0E1519] px-4 py-4 text-white"
+      className="flex min-h-screen w-full flex-col items-center justify-center bg-[#0E1519] px-4 py-3 text-white"
     >
       <div className="flex w-full max-w-[540px] flex-col items-center">
-        {/* Compact header + 3-class tab switcher */}
-        <header className="mb-3 flex w-full flex-col items-center gap-2.5">
+        {/* Compact header + 5-class tab switcher */}
+        <header className="mb-2.5 flex w-full flex-col gap-2">
           <h1
-            className="text-center text-base font-bold tracking-tight text-white/95 sm:text-lg"
+            className="w-full text-center text-[15px] font-bold leading-snug tracking-tight text-white/95 sm:text-lg"
             style={{ fontFamily: "'Bricolage Grotesque', sans-serif" }}
           >
-            Trabalhos de Reciclagem
+            Cartazes para manter a Escola Fernando Pessoa Limpa
           </h1>
           <ClassTabs
             collections={CLASS_COLLECTIONS}

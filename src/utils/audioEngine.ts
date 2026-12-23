@@ -1,3 +1,5 @@
+import type { TransitionType } from "../data/videoSlides";
+
 export type AudioMixSettings = {
   voiceVolume: number; // 0..1
   sfxVolume: number; // 0..1
@@ -15,8 +17,9 @@ type ScheduledNode = {
 };
 
 /**
- * Web Audio engine synchronizing multi-slide Gemini PT-PT voiceovers (WAV),
- * procedural animation SFX cues, and a soft eco-marimba instrumental bed.
+ * Web Audio engine synchronizing multi-slide PT-PT voiceovers,
+ * transition-aware cinema SFX cues, and a soft eco-marimba instrumental bed
+ * with dynamic voice-driven music ducking.
  * Routes all channels to both speakers and a MediaStreamDestination for video export.
  */
 export class EcoAudioEngine {
@@ -33,10 +36,15 @@ export class EcoAudioEngine {
   private activeNodes: Set<ScheduledNode> = new Set();
   private mix: AudioMixSettings = {
     voiceVolume: 1,
-    sfxVolume: 0.65,
-    musicVolume: 0.3,
+    sfxVolume: 0.58,
+    musicVolume: 0.28,
   };
+  private currentSpeechActivity = 0;
   private firedCues: Set<string> = new Set();
+  private playbackSessionId = 0;
+  private playbackAnchorCtxTime: number | null = null;
+  private playbackAnchorOffset = 0;
+  private playbackRate = 1;
 
   private ensureContext(): AudioContext {
     if (!this.ctx) {
@@ -77,19 +85,39 @@ export class EcoAudioEngine {
     this.applyMix();
   }
 
+  /**
+   * Smoothly modulates background music ducking in real time based on the decoded
+   * speech envelope (0 = pause between phrases, 1 = active speaking).
+   */
+  public setSpeechActivity(energy: number) {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(energy) ? energy : 0));
+    if (Math.abs(clamped - this.currentSpeechActivity) < 0.04) return;
+    this.currentSpeechActivity = clamped;
+    if (!this.ctx || !this.musicGain) return;
+    const hasVoice = this.voiceClips.length > 0 && this.mix.voiceVolume > 0.05;
+    // Duck music cleanly during speech (0.28), lift warmly during silent pauses (0.56)
+    const duckFactor = hasVoice ? 0.56 - clamped * 0.28 : 0.72;
+    this.musicGain.gain.setTargetAtTime(
+      this.mix.musicVolume * duckFactor * 0.34,
+      this.ctx.currentTime,
+      0.12
+    );
+  }
+
   private applyMix() {
     if (!this.ctx || !this.voiceGain || !this.sfxGain || !this.musicGain) return;
     const now = this.ctx.currentTime;
     const hasVoice = this.voiceClips.length > 0 && this.mix.voiceVolume > 0.05;
-    // Gently duck background music when voiceover is active
-    const duckFactor = hasVoice ? 0.38 : 0.72;
+    const duckFactor = hasVoice
+      ? 0.54 - this.currentSpeechActivity * 0.26
+      : 0.72;
 
     this.voiceGain.gain.setTargetAtTime(this.mix.voiceVolume, now, 0.04);
-    this.sfxGain.gain.setTargetAtTime(this.mix.sfxVolume * 0.5, now, 0.04);
+    this.sfxGain.gain.setTargetAtTime(this.mix.sfxVolume * 0.44, now, 0.04);
     this.musicGain.gain.setTargetAtTime(
-      this.mix.musicVolume * duckFactor * 0.36,
+      this.mix.musicVolume * duckFactor * 0.34,
       now,
-      0.06
+      0.08
     );
   }
 
@@ -135,48 +163,81 @@ export class EcoAudioEngine {
     return this.mediaDest ? this.mediaDest.stream : null;
   }
 
+  public getPlaybackTime(): number | null {
+    if (
+      !this.ctx ||
+      this.ctx.state !== "running" ||
+      this.playbackAnchorCtxTime === null
+    ) {
+      return null;
+    }
+    const elapsed = Math.max(0, this.ctx.currentTime - this.playbackAnchorCtxTime);
+    return this.playbackAnchorOffset + elapsed * this.playbackRate;
+  }
+
   public startPlayback(offsetSec: number, playbackRate = 1) {
     const ctx = this.ensureContext();
     this.stopPlayback();
     this.firedCues.clear();
 
-    const baseCtxTime = ctx.currentTime;
+    const sessionId = ++this.playbackSessionId;
+    const safeRate = Math.max(0.25, playbackRate);
+    this.playbackRate = safeRate;
+    this.playbackAnchorOffset = offsetSec;
+    this.playbackAnchorCtxTime = null;
 
-    // Schedule all slide voiceovers whose audio overlaps or follows offsetSec
-    if (this.voiceClips.length > 0 && this.voiceGain) {
-      for (const clip of this.voiceClips) {
-        const clipEnd = clip.startTime + clip.buffer.duration;
-        if (clipEnd <= offsetSec + 0.04) continue;
+    const scheduleAll = () => {
+      if (sessionId !== this.playbackSessionId || !this.ctx) return;
+      const baseCtxTime = this.ctx.currentTime + 0.015;
+      this.playbackAnchorCtxTime = baseCtxTime;
 
-        const src = ctx.createBufferSource();
-        src.buffer = clip.buffer;
-        src.playbackRate.value = playbackRate;
-        src.connect(this.voiceGain);
+      // Schedule all slide voiceovers whose audio overlaps or follows offsetSec
+      if (this.voiceClips.length > 0 && this.voiceGain) {
+        for (const clip of this.voiceClips) {
+          const clipEnd = clip.startTime + clip.buffer.duration;
+          if (clipEnd <= offsetSec + 0.04) continue;
 
-        if (offsetSec >= clip.startTime) {
-          const bufferOffset = Math.max(
-            0,
-            Math.min(offsetSec - clip.startTime, clip.buffer.duration - 0.03)
-          );
-          src.start(baseCtxTime, bufferOffset);
-        } else {
-          const delaySec = (clip.startTime - offsetSec) / Math.max(0.25, playbackRate);
-          src.start(baseCtxTime + delaySec, 0);
+          const src = this.ctx.createBufferSource();
+          src.buffer = clip.buffer;
+          src.playbackRate.value = safeRate;
+          src.connect(this.voiceGain);
+
+          if (offsetSec >= clip.startTime) {
+            const bufferOffset = Math.max(
+              0,
+              Math.min(offsetSec - clip.startTime, clip.buffer.duration - 0.03)
+            );
+            src.start(baseCtxTime, bufferOffset);
+          } else {
+            const delaySec = (clip.startTime - offsetSec) / safeRate;
+            src.start(baseCtxTime + delaySec, 0);
+          }
+
+          this.activeVoiceSources.add(src);
+          src.onended = () => {
+            this.activeVoiceSources.delete(src);
+          };
         }
-
-        this.activeVoiceSources.add(src);
-        src.onended = () => {
-          this.activeVoiceSources.delete(src);
-        };
       }
-    }
 
-    // Start cheerful eco-marimba instrumental pulse
-    this.startMusicLoop(playbackRate);
+      // Start warm eco-marimba instrumental pulse
+      this.startMusicLoop(safeRate);
+    };
+
+    if (ctx.state === "running") {
+      scheduleAll();
+    } else {
+      void ctx.resume().then(() => {
+        scheduleAll();
+      });
+    }
   }
 
   public stopPlayback() {
+    this.playbackSessionId++;
+    this.playbackAnchorCtxTime = null;
     this.stopVoiceOnly();
+    this.currentSpeechActivity = 0;
     if (this.musicTimer !== null) {
       window.clearInterval(this.musicTimer);
       this.musicTimer = null;
@@ -204,12 +265,14 @@ export class EcoAudioEngine {
   }
 
   /**
-   * Triggers synchronized procedural SFX across all slides in the sequence.
+   * Triggers tasteful, non-intrusive cinema SFX cues synced to slide entrances,
+   * transition families, and visual accents without competing with narration.
    */
   public triggerSlideCues(
     slideIndex: number,
     localProgress: number,
-    totalSlides: number
+    totalSlides: number,
+    transitionType: TransitionType = "organicDissolve"
   ) {
     if (!this.ctx || !this.sfxGain || this.mix.sfxVolume <= 0.01) return;
 
@@ -226,26 +289,22 @@ export class EcoAudioEngine {
     };
 
     if (slideIndex === 0) {
-      fireOnce("megaphone_alert", 0.05, () => this.playAlertChime());
-      fireOnce("line1_pop", 0.19, () => this.playKineticPop(392));
-      fireOnce("line2_pop", 0.28, () => this.playKineticPop(440));
-      fireOnce("line3_pop", 0.36, () => this.playSparkleChord());
-      fireOnce("bins_enter", 0.5, () => this.playKineticPop(523.25));
-      fireOnce("eco_verde", 0.61, () => this.playMarimbaNote(523.25, 0.22));
-      fireOnce("eco_azul", 0.69, () => this.playMarimbaNote(659.25, 0.22));
-      fireOnce("eco_amarelo", 0.77, () => this.playMarimbaNote(783.99, 0.26));
+      fireOnce("megaphone_alert", 0.04, () => this.playAlertChime());
+      fireOnce("line1_pop", 0.18, () => this.playKineticPop(392));
+      fireOnce("line3_pop", 0.35, () => this.playSparkleChord());
+      fireOnce("bins_enter", 0.48, () => this.playKineticPop(523.25));
+      fireOnce("eco_accent", 0.68, () => this.playMarimbaNote(659.25, 0.2));
     } else {
-      fireOnce("slide_enter", 0.02, () => this.playTransitionChime(slideIndex));
-      fireOnce("slide_mid_pop", 0.26, () =>
-        this.playKineticPop(slideIndex % 2 === 0 ? 440 : 493.88)
+      fireOnce("slide_enter", 0.015, () =>
+        this.playTransitionSound(slideIndex, transitionType)
       );
-      fireOnce("slide_sparkle", 0.52, () =>
-        this.playMarimbaNote(slideIndex % 2 === 0 ? 659.25 : 783.99, 0.22)
+      fireOnce("slide_mid_accent", 0.44, () =>
+        this.playMarimbaNote(slideIndex % 2 === 0 ? 587.33 : 659.25, 0.18)
       );
     }
 
     if (slideIndex === totalSlides - 1) {
-      fireOnce("final_shimmer", 0.84, () => this.playFinalResolve());
+      fireOnce("final_shimmer", 0.85, () => this.playFinalResolve());
     }
   }
 
@@ -267,13 +326,16 @@ export class EcoAudioEngine {
       const freq = pattern[step % pattern.length];
       this.playWarmPluck(freq, this.musicGain, step % 4 === 0 ? 0.34 : 0.22);
       if (step % 4 === 0) {
-        this.playWarmPluck(freq / 2, this.musicGain, 0.45);
+        this.playWarmPluck(freq / 2, this.musicGain, 0.44);
       }
       step++;
     };
 
     playStep();
-    const intervalMs = Math.max(180, Math.round(375 / Math.max(0.5, playbackRate)));
+    const intervalMs = Math.max(
+      190,
+      Math.round(385 / Math.max(0.5, playbackRate))
+    );
     this.musicTimer = window.setInterval(playStep, intervalMs);
   }
 
@@ -286,7 +348,7 @@ export class EcoAudioEngine {
     osc.frequency.setValueAtTime(freq, now);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.32, now + 0.015);
+    gain.gain.linearRampToValueAtTime(0.28, now + 0.018);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
@@ -299,13 +361,55 @@ export class EcoAudioEngine {
     osc.onended = () => this.activeNodes.delete(handle);
   }
 
-  private playTransitionChime(slideIndex: number) {
+  private playTransitionSound(slideIndex: number, transition: TransitionType) {
     if (!this.ctx || !this.sfxGain) return;
     const baseNotes = [523.25, 587.33, 659.25, 783.99];
-    const f1 = baseNotes[slideIndex % baseNotes.length];
-    const f2 = f1 * 1.25;
-    this.playMarimbaNote(f1, 0.18);
-    window.setTimeout(() => this.playMarimbaNote(f2, 0.22), 75);
+    const root = baseNotes[slideIndex % baseNotes.length];
+
+    if (transition === "leafSweep" || transition === "wipeReveal") {
+      this.playSoftAirWhoosh(0.28);
+      window.setTimeout(() => this.playMarimbaNote(root, 0.16), 70);
+    } else if (transition === "particleDrift" || transition === "irisMorph") {
+      this.playMarimbaNote(root, 0.16);
+      window.setTimeout(() => this.playMarimbaNote(root * 1.25, 0.2), 65);
+    } else if (transition === "cameraZoom" || transition === "depthParallax") {
+      this.playKineticPop(root * 0.82);
+    } else {
+      this.playMarimbaNote(root, 0.18);
+    }
+  }
+
+  private playSoftAirWhoosh(duration: number) {
+    if (!this.ctx || !this.sfxGain) return;
+    const sampleRate = this.ctx.sampleRate;
+    const length = Math.max(1, Math.floor(sampleRate * duration));
+    const buffer = this.ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / length) * Math.PI);
+    }
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    const now = this.ctx.currentTime;
+    filter.frequency.setValueAtTime(520, now);
+    filter.frequency.exponentialRampToValueAtTime(1650, now + duration * 0.6);
+    filter.frequency.exponentialRampToValueAtTime(680, now + duration);
+    filter.Q.value = 1.8;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + duration * 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.sfxGain);
+    noise.start(now);
+    noise.stop(now + duration + 0.02);
   }
 
   private playAlertChime() {
@@ -321,13 +425,13 @@ export class EcoAudioEngine {
       osc.frequency.setValueAtTime(freq, start);
 
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(0.36, start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
+      gain.gain.linearRampToValueAtTime(0.28, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.25);
 
       osc.connect(gain);
       gain.connect(this.sfxGain);
       osc.start(start);
-      osc.stop(start + 0.3);
+      osc.stop(start + 0.27);
     });
   }
 
@@ -337,17 +441,17 @@ export class EcoAudioEngine {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(baseFreq * 0.72, now);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.18, now + 0.075);
+    osc.frequency.setValueAtTime(baseFreq * 0.74, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.16, now + 0.07);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.24, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+    gain.gain.linearRampToValueAtTime(0.2, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
 
     osc.connect(gain);
     gain.connect(this.sfxGain);
     osc.start(now);
-    osc.stop(now + 0.15);
+    osc.stop(now + 0.14);
   }
 
   private playMarimbaNote(freq: number, duration: number) {
@@ -363,11 +467,11 @@ export class EcoAudioEngine {
     harmonic.frequency.setValueAtTime(freq * 2, now);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.28, now + 0.01);
+    gain.gain.linearRampToValueAtTime(0.22, now + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     const hGain = this.ctx.createGain();
-    hGain.gain.value = 0.18;
+    hGain.gain.value = 0.16;
 
     osc.connect(gain);
     harmonic.connect(hGain);
@@ -382,13 +486,13 @@ export class EcoAudioEngine {
 
   private playSparkleChord() {
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
-      window.setTimeout(() => this.playMarimbaNote(freq, 0.24), idx * 45);
+      window.setTimeout(() => this.playMarimbaNote(freq, 0.22), idx * 45);
     });
   }
 
   private playFinalResolve() {
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
-      window.setTimeout(() => this.playMarimbaNote(freq, 0.5), idx * 60);
+      window.setTimeout(() => this.playMarimbaNote(freq, 0.45), idx * 60);
     });
   }
 

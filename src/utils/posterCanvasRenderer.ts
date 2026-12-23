@@ -326,32 +326,6 @@ export function renderPosterFrame(
 
   drawTransformedSprite(ctx, assets.sprites.bins, frame.bins, w, h, 0.5, 0.88);
 
-  // Clean ecoponto callout label floating smoothly above active bin during Act 3
-  ECOPONTOS.forEach((eco, idx) => {
-    const intensity = frame.binHighlights[idx];
-    if (intensity > 0.08) {
-      const cx = eco.centerXRatio * w;
-      const cy = h * 0.742 - intensity * h * 0.012;
-      const fontSize = Math.round(w * 0.026);
-      ctx.save();
-      ctx.globalAlpha = intensity;
-      ctx.font = `700 ${fontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
-      const textW = ctx.measureText(eco.label).width;
-      const padX = w * 0.022;
-      const boxW = textW + padX * 2;
-      const boxH = fontSize * 1.75;
-
-      ctx.fillStyle = eco.color;
-      drawRoundedRectPath(ctx, cx - boxW / 2, cy - boxH / 2, boxW, boxH, boxH / 2);
-      ctx.fill();
-
-      ctx.fillStyle = eco.id === "amarelo" ? "#0F252C" : "#FFFFFF";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(eco.label, cx, cy + 0.5);
-      ctx.restore();
-    }
-  });
 
   // 7. Celebratory Act 4 diagonal light sheen across the card
   if (frame.shimmerRatio >= 0 && frame.shimmerRatio <= 1) {
